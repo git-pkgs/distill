@@ -69,31 +69,42 @@ func genTopDeps(dir string, perRegistry int) error {
 	client := &http.Client{Timeout: httpTimeout}
 	for _, reg := range registries {
 		fmt.Fprintf(os.Stderr, "fetching %s...\n", reg)
-		pkgs, err := fetchTop(client, reg, perRegistry*overFetch)
+		pkgs, err := fetchTop(client, apiBase, reg, perRegistry*overFetch)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "skip %s: %v\n", reg, err)
 			continue
 		}
 		fmt.Fprintf(&b, "# %s\n", reg)
-		kept := 0
-		for _, p := range pkgs {
-			// distill needs source to clone; nuget in particular has many
-			// repo-less entries, so over-fetch and keep the first N with a repo.
-			if p.Purl == "" || p.RepositoryURL == "" {
-				continue
-			}
+		for _, p := range keepWithRepo(pkgs, perRegistry) {
 			fmt.Fprintf(&b, "%s\t%s\n", p.Purl, p.RepositoryURL)
-			if kept++; kept >= perRegistry {
-				break
-			}
 		}
 		b.WriteByte('\n')
 	}
 	return os.WriteFile(filepath.Join(dir, "top-deps.txt"), []byte(b.String()), filePerm) //nolint:gosec
 }
 
-func fetchTop(client *http.Client, registry string, n int) ([]pkg, error) {
-	url := fmt.Sprintf("%s/%s/packages?sort=dependent_repos_count&order=desc&per_page=%d", apiBase, registry, n)
+// keepWithRepo returns the first n packages that have both a purl and a
+// repository URL. distill needs source to clone; nuget in particular has many
+// repo-less entries, so callers over-fetch and keep the first N with a repo.
+func keepWithRepo(pkgs []pkg, n int) []pkg {
+	var kept []pkg
+	for _, p := range pkgs {
+		if p.Purl == "" || p.RepositoryURL == "" {
+			continue
+		}
+		kept = append(kept, p)
+		if len(kept) >= n {
+			break
+		}
+	}
+	return kept
+}
+
+// fetchTop lists a registry's packages by dependent_repos_count. compact=true
+// asks for the smaller package representation (ecosyste-ms/packages#2097),
+// which still carries purl and repository_url, the only fields used here.
+func fetchTop(client *http.Client, base, registry string, n int) ([]pkg, error) {
+	url := fmt.Sprintf("%s/%s/packages?sort=dependent_repos_count&order=desc&per_page=%d&compact=true", base, registry, n)
 	resp, err := client.Get(url) //nolint:gosec,noctx // operator tool, fixed host
 	if err != nil {
 		return nil, err

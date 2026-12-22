@@ -83,9 +83,8 @@ func genTopDeps(dir string, perRegistry int) error {
 	return os.WriteFile(filepath.Join(dir, "top-deps.txt"), []byte(b.String()), filePerm) //nolint:gosec
 }
 
-// keepWithRepo returns the first n packages that have both a purl and a
-// repository URL. distill needs source to clone; nuget in particular has many
-// repo-less entries, so callers over-fetch and keep the first N with a repo.
+// distill needs source to clone; nuget in particular has many repo-less
+// entries, so callers over-fetch and keep the first N with a repo.
 func keepWithRepo(pkgs []pkg, n int) []pkg {
 	var kept []pkg
 	for _, p := range pkgs {
@@ -100,9 +99,7 @@ func keepWithRepo(pkgs []pkg, n int) []pkg {
 	return kept
 }
 
-// fetchTop lists a registry's packages by dependent_repos_count. compact=true
-// asks for the smaller package representation (ecosyste-ms/packages#2097),
-// which still carries purl and repository_url, the only fields used here.
+// The compact listing still carries purl and repository_url.
 func fetchTop(client *http.Client, base, registry string, n int) ([]pkg, error) {
 	url := fmt.Sprintf("%s/%s/packages?sort=dependent_repos_count&order=desc&per_page=%d&compact=true", base, registry, n)
 	resp, err := client.Get(url) //nolint:gosec,noctx // operator tool, fixed host

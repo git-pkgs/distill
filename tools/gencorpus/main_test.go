@@ -7,9 +7,7 @@ import (
 	"testing"
 )
 
-// The same listing page as the full and the compact response
-// (ecosyste-ms/packages#2097): compact drops fields such as repo_metadata
-// tags and maintainers but keeps purl and repository_url.
+// The same listing page as the full and the compact response.
 const (
 	fullPage = `[
  {"name":"a","purl":"pkg:nuget/a","repository_url":"https://github.com/o/a","dependent_repos_count":30,"repo_metadata":{"id":1,"tags":[{"name":"v1"}]},"maintainers":[{"login":"x"}]},
@@ -30,11 +28,7 @@ func TestFetchTopRequestsCompactListing(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		got = append(got, r.URL.Path, q.Get("sort"), q.Get("order"), q.Get("per_page"), q.Get("compact"))
-		if q.Get("compact") == "true" {
-			_, _ = w.Write([]byte(compactPage))
-			return
-		}
-		_, _ = w.Write([]byte(fullPage))
+		_, _ = w.Write([]byte(compactPage))
 	}))
 	defer srv.Close()
 
